@@ -75,12 +75,13 @@ jobs:
             echo "runner:$SSH_PASS" | chpasswd
             /usr/bin/sshd -p 2222 -o PasswordAuthentication=yes
             su runner -c "
-              mkdir -p ~/.config/tigervnc
+                            mkdir -p ~/.config/tigervnc
               echo \"$VNC_PASS\" | vncpasswd -f > ~/.config/tigervnc/passwd
               chmod 600 ~/.config/tigervnc/passwd
+              printf \"geometry=1920x1080\ndepth=24\nlocalhost=no\n\" > ~/.config/tigervnc/config
               printf \"#!/bin/sh\nexport XDG_SESSION_TYPE=x11\ndbus-launch --exit-with-session startxfce4\n\" > ~/.config/tigervnc/xstartup
               chmod +x ~/.config/tigervnc/xstartup
-              vncserver :1 -geometry 1920x1080 -depth 24 -localhost=0
+              vncserver :1
             "
           '
 
