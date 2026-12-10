@@ -64,9 +64,9 @@ jobs:
           args: --ssh
 
       - name: Arch'ı başlat (SSH + VNC)
-        env:
-          SSH_PASS: ${{ github.event.inputs.ssh_password }}
-          VNC_PASS: ${{ github.event.inputs.vnc_password }}
+                env:
+          SSH_PASS: ${{ github.event.inputs.ssh_password || secrets.SSH_PASSWORD }}
+          VNC_PASS: ${{ github.event.inputs.vnc_password || secrets.VNC_PASSWORD }}
         run: |
           docker run -d --name arch --network host --privileged \
             arch-desktop:latest sleep infinity
