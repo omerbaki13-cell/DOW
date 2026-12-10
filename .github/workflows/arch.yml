@@ -81,10 +81,14 @@ jobs:
               printf \"geometry=1920x1080\ndepth=24\nlocalhost=no\n\" > ~/.config/tigervnc/config
               printf \"#!/bin/sh\nexport XDG_SESSION_TYPE=x11\ndbus-launch --exit-with-session startxfce4\n\" > ~/.config/tigervnc/xstartup
               chmod +x ~/.config/tigervnc/xstartup
-              vncserver :1
+              setsid nohup vncserver :1 > /tmp/vnc.log 2>&1 &
+              sleep 5
             "
           '
 
+      - name: Hataları Göster
+        run: |
+        echo /tmp/vnc.log
 
       - name: Bağlantı bilgileri
         run: |
