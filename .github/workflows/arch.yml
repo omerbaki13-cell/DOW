@@ -87,8 +87,9 @@ jobs:
           '
 
       - name: Hataları Göster
+        if: always()
         run: |
-        echo /tmp/vnc.log
+          docker exec arch bash -c 'cat /tmp/vnc.log; tail -n 30 /home/runner/.config/tigervnc/*.log; ss -tlnp | grep -E "5901|2222"'
 
       - name: Bağlantı bilgileri
         run: |
