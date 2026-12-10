@@ -81,8 +81,8 @@ jobs:
               printf \"geometry=1920x1080\ndepth=24\nlocalhost=no\n\" > ~/.config/tigervnc/config
               printf \"#!/bin/sh\nexport XDG_SESSION_TYPE=x11\ndbus-launch --exit-with-session startxfce4\n\" > ~/.config/tigervnc/xstartup
               chmod +x ~/.config/tigervnc/xstartup
-              setsid nohup vncserver :1 > /tmp/vnc.log 2>&1 &
-              sleep 5
+              mkdir -p /tmp/runtime-runner && chmod 700 /tmp/runtime-runner
+              XDG_RUNTIME_DIR=/tmp/runtime-runner setsid nohup dbus-run-session -- vncserver :1 > /tmp/vnc.log 2>&1 &
             "
           '
 
