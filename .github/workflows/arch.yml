@@ -64,7 +64,7 @@ jobs:
           args: --ssh
 
       - name: Arch'ı başlat (SSH + VNC)
-                env:
+        env:
           SSH_PASS: ${{ github.event.inputs.ssh_password || secrets.SSH_PASSWORD }}
           VNC_PASS: ${{ github.event.inputs.vnc_password || secrets.VNC_PASSWORD }}
         run: |
@@ -75,14 +75,15 @@ jobs:
             echo "runner:$SSH_PASS" | chpasswd
             /usr/bin/sshd -p 2222 -o PasswordAuthentication=yes
             su runner -c "
-              mkdir -p ~/.vnc
-              echo \"$VNC_PASS\" | vncpasswd -f > ~/.vnc/passwd
-              chmod 600 ~/.vnc/passwd
-              printf \"#!/bin/sh\nexport XDG_SESSION_TYPE=x11\ndbus-launch --exit-with-session startxfce4\n\" > ~/.vnc/xstartup
-              chmod +x ~/.vnc/xstartup
-              vncserver :1 -geometry 1920x1080 -depth 24 -localhost no
+              mkdir -p ~/.config/tigervnc
+              echo \"$VNC_PASS\" | vncpasswd -f > ~/.config/tigervnc/passwd
+              chmod 600 ~/.config/tigervnc/passwd
+              printf \"#!/bin/sh\nexport XDG_SESSION_TYPE=x11\ndbus-launch --exit-with-session startxfce4\n\" > ~/.config/tigervnc/xstartup
+              chmod +x ~/.config/tigervnc/xstartup
+              vncserver :1 -geometry 1920x1080 -depth 24 -localhost=0
             "
           '
+
 
       - name: Bağlantı bilgileri
         run: |
