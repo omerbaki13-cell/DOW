@@ -67,7 +67,7 @@ jobs:
         with:
           authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
           args: --ssh --hostname=arch-pc
-          version: latest
+          version: 1.78.1
 
       - name: Arch'ı başlat (SSH + VNC)
         env:
