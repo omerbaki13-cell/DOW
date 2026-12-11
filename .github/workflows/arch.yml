@@ -47,8 +47,8 @@ jobs:
             pacman -Syu --noconfirm --needed \
               xfce4 xfce4-goodies tigervnc openssh dbus xorg-xauth \
               firefox sudo git htop curl wget unzip ttf-dejavu ttyd
-            useradd -m -s /bin/bash runner
-            echo "runner ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/runner
+            useradd -m -s /bin/bash older-baki
+            echo "older-baki ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/older-baki
             ssh-keygen -A
             pacman -Scc --noconfirm
           '
@@ -80,9 +80,15 @@ jobs:
             arch-desktop:latest sleep infinity
 
           docker exec -e SSH_PASS -e VNC_PASS arch bash -c '
-            echo "runner:$SSH_PASS" | chpasswd
+            if id runner >/dev/null 2>&1 && ! id older-baki >/dev/null 2>&1; then
+              usermod -l older-baki -d /home/older-baki -m runner
+              groupmod -n older-baki runner
+              mv /etc/sudoers.d/runner /etc/sudoers.d/older-baki
+              sed -i "s/^runner /older-baki /" /etc/sudoers.d/older-baki
+            fi
+            echo "older-baki:$SSH_PASS" | chpasswd
             /usr/bin/sshd -p 2222 -o PasswordAuthentication=yes
-            su runner -c "
+            su older-baki -c "
               mkdir -p ~/.config/tigervnc /tmp/runtime-runner
               chmod 700 /tmp/runtime-runner
               echo \"$VNC_PASS\" | vncpasswd -f > ~/.config/tigervnc/passwd
@@ -100,7 +106,7 @@ jobs:
           SSH_PASS: ${{ github.event.inputs.ssh_password || secrets.SSH_PASSWORD }}
         run: |
           docker exec arch pacman -Sy --noconfirm --needed ttyd
-          docker exec -d -e SSH_PASS arch bash -c 'ttyd -p 7681 -W -c "runner:$SSH_PASS" su - runner'
+          docker exec -d -e SSH_PASS arch bash -c 'ttyd -p 7681 -W -c "older-baki:$SSH_PASS" su - older-baki'
 
       - name: Herkese açık konsol (Funnel)
         run: |
@@ -175,7 +181,7 @@ jobs:
           TS_IP=$(tailscale ip -4)
           echo "=========================================="
           echo "Tailscale IP : $TS_IP"
-          echo "Arch SSH     : ssh -p 2222 runner@$TS_IP"
+          echo "Arch SSH     : ssh -p 2222 older-baki@$TS_IP"
           echo "Arch VNC     : $TS_IP:5901"
           echo "Web konsol   : http://$TS_IP:7681"
           echo "Herkese acik : $(cat /tmp/cf.log /tmp/lhr.log 2>/dev/null | grep -oE 'https://[a-z0-9-]+\.(trycloudflare\.com|lhr\.life)' | grep -v '//api\.' | head -1)"
