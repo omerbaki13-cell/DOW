@@ -87,6 +87,8 @@ jobs:
               sed -i "s/^runner /older-baki /" /etc/sudoers.d/older-baki
             fi
             echo "older-baki:$SSH_PASS" | chpasswd
+            rm -rf /tmp/.X1-lock /tmp/.X11-unix /tmp/.ICE-unix /tmp/runtime-runner
+            rm -f /home/older-baki/.config/tigervnc/*.pid
             /usr/bin/sshd -p 2222 -o PasswordAuthentication=yes
             su older-baki -c "
               mkdir -p ~/.config/tigervnc /tmp/runtime-runner
@@ -210,3 +212,15 @@ jobs:
             fi
             sleep 3
           done
+
+      - name: Tailscale cihazını sil
+        if: always()
+        env:
+          TS_API_KEY: ${{ secrets.TS_API_KEY }}
+        run: |
+          ID=$(tailscale status --json | jq -r '.Self.ID' || true)
+          sudo tailscale logout || true
+          if [ -n "$TS_API_KEY" ] && [ -n "$ID" ] && [ "$ID" != "null" ]; then
+            curl -s -X DELETE -H "Authorization: Bearer $TS_API_KEY" "https://api.tailscale.com/api/v2/device/$ID" || true
+            echo "Tailscale cihazi silindi: $ID"
+          fi
