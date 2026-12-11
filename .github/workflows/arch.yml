@@ -112,6 +112,16 @@ jobs:
           fi
           sudo tailscale funnel status || true
 
+      - name: Herkese açık konsol (Cloudflare tüneli)
+        run: |
+          curl -sL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
+          chmod +x /tmp/cloudflared
+          nohup /tmp/cloudflared tunnel --no-autoupdate --url http://localhost:7681 > /tmp/cf.log 2>&1 &
+          for i in $(seq 1 30); do
+            grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' /tmp/cf.log | head -1 | grep . && break
+            sleep 2
+          done
+
       - name: save komutunu kur
         run: |
           docker exec -i arch bash -s <<'EOF'
@@ -153,6 +163,7 @@ jobs:
           echo "Arch VNC     : $TS_IP:5901"
           echo "Web konsol   : http://$TS_IP:7681"
           sudo tailscale funnel status || true
+          echo "Herkese acik : $(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' /tmp/cf.log | head -1)"
           echo "Konsolda: save (kaydet), kapat (kapat), kapat -s (kaydet ve kapat)"
           echo "=========================================="
 
