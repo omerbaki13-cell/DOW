@@ -112,18 +112,31 @@ jobs:
           fi
           sudo tailscale funnel status || true
 
-      - name: Herkese açık konsol (Cloudflare tüneli)
+      - name: Herkese açık konsol (tünel)
         run: |
           curl -sL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /tmp/cloudflared
           chmod +x /tmp/cloudflared
-          nohup /tmp/cloudflared tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:7681 > /tmp/cf.log 2>&1 &
-          for i in $(seq 1 30); do
-            grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' /tmp/cf.log | head -1 | grep . && break
-            sleep 2
+          CFURL='https://[a-z0-9-]*\.trycloudflare\.com'
+          for t in 1 2 3; do
+            echo "Cloudflare denemesi $t"
+            nohup /tmp/cloudflared tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:7681 > /tmp/cf.log 2>&1 &
+            CFPID=$!
+            for i in $(seq 1 10); do
+              grep -o "$CFURL" /tmp/cf.log | grep -v '//api\.' | head -1 | grep . && break 2
+              sleep 2
+            done
+            kill $CFPID 2>/dev/null || true
+            sleep 10
           done
-          echo "--- cf.log ---"
-          tail -n 20 /tmp/cf.log
-          ls -la /tmp/cloudflared
+          if ! grep -o "$CFURL" /tmp/cf.log | grep -v '//api\.' | grep -q .; then
+            echo "Cloudflare olmadi (429), localhost.run deneniyor"
+            nohup ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -R 80:127.0.0.1:7681 nokey@localhost.run > /tmp/lhr.log 2>&1 &
+            for i in $(seq 1 20); do
+              grep -o 'https://[a-z0-9]*\.lhr\.life' /tmp/lhr.log | head -1 | grep . && break
+              sleep 2
+            done
+            tail -n 15 /tmp/lhr.log
+          fi
 
       - name: save komutunu kur
         run: |
@@ -155,7 +168,7 @@ jobs:
       - name: Hataları Göster
         if: always()
         run: |
-          docker exec arch bash -c 'tail -n 20 /tmp/vnc.log; ss -tlnp | grep -E "5901|2222|7681"' || true
+          docker exec arch bash -c 'tail -n 20 /tmp/1hr.log'
 
       - name: Bağlantı bilgileri
         run: |
