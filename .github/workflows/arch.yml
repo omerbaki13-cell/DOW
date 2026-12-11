@@ -66,7 +66,7 @@ jobs:
         uses: tailscale/github-action@v2
         with:
           authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
-          args: --ssh
+          args: --ssh --hostname=arch-pc
 
       - name: Arch'ı başlat (SSH + VNC)
         env:
@@ -92,14 +92,11 @@ jobs:
               XDG_RUNTIME_DIR=/tmp/runtime-runner setsid nohup dbus-run-session -- vncserver :1 > /tmp/vnc.log 2>&1 &
               sleep 5
             "
-          '
 
-      - name: Web konsolu (ttyd)
-        env:
-          SSH_PASS: ${{ github.event.inputs.ssh_password || secrets.SSH_PASSWORD }}
+      - name: Herkese açık konsol (Funnel)
         run: |
-          docker exec arch pacman -Sy --noconfirm --needed ttyd
-          docker exec -d -e SSH_PASS arch bash -c 'ttyd -p 7681 -W -c "runner:$SSH_PASS" su - runner'
+          timeout 40 sudo tailscale funnel --bg 7681 || true
+          sudo tailscale funnel status
 
       - name: save komutunu kur
         run: |
