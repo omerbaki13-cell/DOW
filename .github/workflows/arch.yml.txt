@@ -1,0 +1,97 @@
+name: Arch Linux PC (İmaj Önbellekli)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ssh_password:
+        description: 'SSH Şifresi'
+        required: false
+      vnc_password:
+        description: 'VNC Şifresi (6-8 karakter)'
+        required: false
+
+concurrency:
+  group: arch-pc
+  cancel-in-progress: true
+
+jobs:
+  start-arch-pc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Önbellekten Arch imajını ara
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/arch-cache
+          key: arch-desktop-image-v1
+
+      - name: İmajı önbellekten yükle
+        if: steps.cache.outputs.cache-hit == 'true'
+        run: gunzip -c /tmp/arch-cache/arch-desktop.tar.gz | docker load
+
+      - name: İmajı ilk kez oluştur
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          docker run --name arch-build archlinux:latest bash -c '
+            set -e
+            pacman -Syu --noconfirm --needed \
+              xfce4 xfce4-goodies tigervnc openssh dbus xorg-xauth \
+              firefox sudo git htop curl wget unzip ttf-dejavu
+            useradd -m -s /bin/bash runner
+            echo "runner ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/runner
+            ssh-keygen -A
+            pacman -Scc --noconfirm
+          '
+          docker commit arch-build arch-desktop:latest
+          docker rm arch-build
+          mkdir -p /tmp/arch-cache
+          docker save arch-desktop:latest | gzip -1 > /tmp/arch-cache/arch-desktop.tar.gz
+
+      # Hemen kaydeder; iş iptal edilse bile önbellek kaybolmaz
+      - name: İmajı önbelleğe kaydet
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/arch-cache
+          key: arch-desktop-image-v1
+
+      - name: Tailscale
+        uses: tailscale/github-action@v2
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+          args: --ssh
+
+      - name: Arch'ı başlat (SSH + VNC)
+        env:
+          SSH_PASS: ${{ github.event.inputs.ssh_password }}
+          VNC_PASS: ${{ github.event.inputs.vnc_password }}
+        run: |
+          docker run -d --name arch --network host --privileged \
+            arch-desktop:latest sleep infinity
+
+          docker exec -e SSH_PASS -e VNC_PASS arch bash -c '
+            echo "runner:$SSH_PASS" | chpasswd
+            /usr/bin/sshd -p 2222 -o PasswordAuthentication=yes
+            su runner -c "
+              mkdir -p ~/.vnc
+              echo \"$VNC_PASS\" | vncpasswd -f > ~/.vnc/passwd
+              chmod 600 ~/.vnc/passwd
+              printf \"#!/bin/sh\nexport XDG_SESSION_TYPE=x11\ndbus-launch --exit-with-session startxfce4\n\" > ~/.vnc/xstartup
+              chmod +x ~/.vnc/xstartup
+              vncserver :1 -geometry 1920x1080 -depth 24 -localhost no
+            "
+          '
+
+      - name: Bağlantı bilgileri
+        run: |
+          TS_IP=$(tailscale ip -4)
+          echo "=========================================="
+          echo "Tailscale IP : $TS_IP"
+          echo "Arch SSH     : ssh -p 2222 runner@$TS_IP"
+          echo "Arch VNC     : $TS_IP:5901"
+          echo "=========================================="
+
+      - name: Oturumu açık tut
+        run: sleep 21000
