@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arch PC Kontrol</title>
+<style>
+:root{--bg:#fff;--fg:#1f2328;--card:#f6f8fa;--bd:#d0d7de;--ok:#1a7f37;--err:#cf222e;--btn:#2da44e}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--card:#161b22;--bd:#30363d;--ok:#3fb950;--err:#f85149;--btn:#238636}}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif;max-width:520px;margin:auto}
+h1{font-size:20px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin:12px 0}
+label{display:block;font-size:13px;margin:10px 0 4px;opacity:.8}
+input{width:100%;padding:10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font-size:16px}
+button{width:100%;padding:12px;margin-top:10px;border:0;border-radius:8px;font-size:16px;color:#fff;background:var(--btn)}
+button.stop{background:var(--err)}
+button.alt{background:#57606a}
+#durum{font-weight:600}
+.ok{color:var(--ok)}.err{color:var(--err)}
+a{color:inherit}
+small{opacity:.7}
+</style>
+</head>
+<body>
+<h1>Arch PC Kontrol</h1>
+
+<div class="card">
+  <b>Ayarlar</b>
+  <label>Depo (kullanıcı/depo)</label>
+  <input id="repo" value="omerbaki13-cell/DOW">
+  <label>Workflow dosya adı</label>
+  <input id="wf" value="arch.yml">
+  <label>Dal</label>
+  <input id="ref" value="main">
+  <label>GitHub token (sadece bu tarayıcıda saklanır)</label>
+  <input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
+  <button class="alt" onclick="kaydet()">Ayarları kaydet</button>
+</div>
+
+<div class="card">
+  <b>Başlat</b>
+  <label>SSH şifresi (boşsa secret kullanılır)</label>
+  <input id="sshp" type="password" autocomplete="off">
+  <label>VNC şifresi (boşsa secret kullanılır)</label>
+  <input id="vncp" type="password" autocomplete="off">
+  <button onclick="baslat()">Arch'ı başlat</button>
+  <button class="stop" onclick="durdur()">Durdur</button>
+</div>
+
+<div class="card">
+  <b>Durum</b>
+  <p id="durum">-</p>
+  <p id="link"></p>
+  <button class="alt" onclick="durum()">Yenile</button>
+  <small>Tailscale IP'si için çalıştırma sayfasında "Bağlantı bilgileri" adımına bak.</small>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+for (const k of ['repo','wf','ref','token']) {
+  try { const v = localStorage.getItem('arch_' + k); if (v) $(k).value = v; } catch (e) {}
+}
+function kaydet() {
+  try { for (const k of ['repo','wf','ref','token']) localStorage.setItem('arch_' + k, $(k).value.trim()); } catch (e) {}
+  msg('Kaydedildi.', true);
+}
+function msg(t, ok) { const d = $('durum'); d.textContent = t; d.className = ok ? 'ok' : 'err'; }
+async function api(path, opt = {}) {
+  const r = await fetch('https://api.github.com/repos/' + $('repo').value.trim() + path, {
+    ...opt,
+    headers: {
+      'Accept': 'application/vnd.github+json',
+      'Authorization': 'Bearer ' + $('token').value.trim(),
+      'X-GitHub-Api-Version': '2022-11-28',
+      'Content-Type': 'application/json'
+    }
+  });
+  if (!r.ok) throw new Error(r.status + ' ' + (await r.text()).slice(0, 150));
+  return r.status === 204 ? null : r.json();
+}
+async function sonCalisma() {
+  const j = await api('/actions/workflows/' + $('wf').value.trim() + '/runs?per_page=1');
+  return j.workflow_runs[0];
+}
+async function baslat() {
+  try {
+    const inputs = {};
+    if ($('sshp').value) inputs.ssh_password = $('sshp').value;
+    if ($('vncp').value) inputs.vnc_password = $('vncp').value;
+    await api('/actions/workflows/' + $('wf').value.trim() + '/dispatches', {
+      method: 'POST',
+      body: JSON.stringify({ ref: $('ref').value.trim(), inputs })
+    });
+    msg('Başlatma isteği gönderildi. Birkaç saniye sonra Yenile\'ye bas.', true);
+  } catch (e) { msg('Hata: ' + e.message, false); }
+}
+async function durdur() {
+  try {
+    const r = await sonCalisma();
+    if (!r || r.status === 'completed') return msg('Çalışan bir iş yok.', true);
+    await api('/actions/runs/' + r.id + '/cancel', { method: 'POST' });
+    msg('Durdurma isteği gönderildi.', true);
+  } catch (e) { msg('Hata: ' + e.message, false); }
+}
+async function durum() {
+  try {
+    const r = await sonCalisma();
+    if (!r) return msg('Henüz çalıştırma yok.', true);
+    const s = r.status === 'completed' ? ('bitti: ' + r.conclusion) : r.status;
+    msg('Son çalıştırma #' + r.run_number + ' → ' + s, r.conclusion !== 'failure');
+    $('link').innerHTML = '<a href="' + r.html_url + '" target="_blank" rel="noopener">Çalıştırma sayfasını aç</a>';
+  } catch (e) { msg('Hata: ' + e.message, false); }
+}
+</script>
+</body>
+</html>
