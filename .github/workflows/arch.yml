@@ -168,7 +168,7 @@ jobs:
       - name: Hataları Göster
         if: always()
         run: |
-          docker exec arch bash -c 'tail -n 20 /tmp/1hr.log'
+          docker exec arch bash -c 'tail -n 20 /tmp/vnc.log; ss -tlnp | grep -E "5901|2222|7681"' || true
 
       - name: Bağlantı bilgileri
         run: |
@@ -178,7 +178,7 @@ jobs:
           echo "Arch SSH     : ssh -p 2222 runner@$TS_IP"
           echo "Arch VNC     : $TS_IP:5901"
           echo "Web konsol   : http://$TS_IP:7681"
-          echo "Herkese acik : $(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' /tmp/cf.log | head -1)"
+          echo "Herkese acik : $(cat /tmp/cf.log /tmp/lhr.log 2>/dev/null | grep -oE 'https://[a-z0-9-]+\.(trycloudflare\.com|lhr\.life)' | grep -v '//api\.' | head -1)"
           sudo tailscale funnel status || true
           echo "Konsolda: save (kaydet), kapat (kapat), kapat -s (kaydet ve kapat)"
           echo "=========================================="
