@@ -62,11 +62,12 @@ jobs:
           docker tag arch-desktop:latest "$IMG"
           docker push "$IMG"
 
-      - name: Tailscale
+            - name: Tailscale
         uses: tailscale/github-action@v2
         with:
           authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
           args: --ssh --hostname=arch-pc
+          version: latest
 
       - name: Arch'ı başlat (SSH + VNC)
         env:
@@ -101,9 +102,14 @@ jobs:
           docker exec arch pacman -Sy --noconfirm --needed ttyd
           docker exec -d -e SSH_PASS arch bash -c 'ttyd -p 7681 -W -c "runner:$SSH_PASS" su - runner'
 
-      - name: Herkese açık konsol (Funnel)
+            - name: Herkese açık konsol (Funnel)
         run: |
-          timeout 40 sudo tailscale funnel --bg 7681 || true
+          tailscale version
+          if ! timeout 40 sudo tailscale funnel --bg 7681; then
+            echo "Eski sozdizimi deneniyor"
+            timeout 40 sudo tailscale serve https / http://127.0.0.1:7681 || true
+            timeout 40 sudo tailscale funnel 443 on || true
+          fi
           sudo tailscale funnel status || true
 
       - name: save komutunu kur
